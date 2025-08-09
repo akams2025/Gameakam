@@ -1,19 +1,274 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ku" dir="rtl">
 <head>
-  <meta charset="UTF-8" />
-  <title>یاری ژمارە — ئاکام ڕواندزی</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>یاری ژمارە — درووستکراو لەلایەن ئاکام ڕواندزی</title>
+
+  <!-- Simple Kurdish-friendly font (Vazir hosted via CDN) -->
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazir-font@v30.1.0/dist/font-face.css" rel="stylesheet" />
+
   <style>
-    /* ڕەنگ و فۆنت و دیزاین */
+    :root{
+      --bg:#0f1724;
+      --card:#0b1220;
+      --accent:#ffb86b;
+      --muted:#9aa4b2;
+      --glass: rgba(255,255,255,0.03);
+    }
+    *{box-sizing:border-box;font-family:"Vazir", "Noto Sans Arabic", system-ui, sans-serif}
+    body{
+      margin:0;background:linear-gradient(180deg,#071026 0%, #071229 60%);color:#e6eef8;
+      min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;
+    }
+    .app{width:980px;max-width:100%;background:var(--card);border-radius:14px;box-shadow:0 10px 30px rgba(2,6,23,0.6);overflow:hidden}
+    header{display:flex;align-items:center;justify-content:space-between;padding:18px 22px;background:linear-gradient(90deg, rgba(255,255,255,0.02), transparent)}
+    .title{font-size:18px;font-weight:700}
+    .subtitle{font-size:12px;color:var(--muted)}
+    .main{display:flex;gap:18px;padding:22px}
+    .left{flex:1;min-width:300px}
+    .right{width:320px}
+    .card{background:var(--glass);padding:14px;border-radius:12px;margin-bottom:14px}
+    button{background:linear-gradient(90deg,var(--accent),#ff9966);border:none;padding:10px 14px;border-radius:10px;color:#071229;font-weight:700;cursor:pointer}
+    input,select{width:100%;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:inherit;margin-top:8px}
+    .players-list{display:flex;flex-direction:column;gap:8px}
+    .player{display:flex;align-items:center;justify-content:space-between;padding:8px;border-radius:8px;background:rgba(255,255,255,0.02)}
+    .numbers{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+    .num{width:48px;height:48px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.03);cursor:pointer;font-weight:700}
+    .num.selected{background:linear-gradient(90deg,#ffd27a,#ffb86b);color:#071229}
+    .notice{font-size:13px;color:var(--muted)}
+    footer{padding:12px 22px;text-align:center;color:var(--muted);font-size:13px}
+    .linkbox{background:rgba(255,255,255,0.02);padding:10px;border-radius:8px;word-break:break-all}
   </style>
 </head>
 <body>
-  <!-- ناوەرۆکی یاری -->
-  <!-- ئەم کۆدە شتی زۆر گرنگە کە UI، لیست یاریزان، هەڵبژاردنی ژمارە و نیشاندانی ئەنجامەکان دەکات -->
-  <script src="/socket.io/socket.io.js"></script>
-  <script>
-    // کۆدی جاڤاسکریپت کە بە سوکت‌دۆت‌ئۆ پیوند دەکات
-  </script>
+<div class="app">
+  <header>
+    <div>
+      <div class="title">درووستکراو لەلایەن ئاکام ڕواندزی</div>
+      <div class="subtitle">یارییەکی ژمارەیی — 1 تا 12 — متمانە پێی بکە!</div>
+    </div>
+    <div>
+      <div class="subtitle">ڕێوشوێنی ئاسان</div>
+    </div>
+  </header>
+
+  <div class="main">
+    <div class="left">
+      <div class="card" id="lobby">
+        <div style="display:flex;gap:8px;align-items:center">
+          <div style="flex:1">
+            <label>ناو:</label>
+            <input id="name" placeholder="ناوت بنوسە..." />
+          </div>
+          <div style="width:140px">
+            <button id="createBtn">درووستکردن</button>
+          </div>
+        </div>
+
+        <div style="margin-top:12px;display:flex;gap:8px">
+          <input id="joinRoomId" placeholder="کۆدی یان لینک (/?room=ID) بنووسە" />
+          <div style="width:120px"><button id="joinBtn">هاوبەش بوون</button></div>
+        </div>
+
+        <div style="margin-top:12px;display:flex;gap:8px">
+          <button id="addBot">زیادکردنی ڕۆبۆت</button>
+          <button id="startRound" style="margin-left:auto">دەستپێکردنی رەوند</button>
+        </div>
+
+        <div style="margin-top:12px">
+          <div class="notice">پێش دروستکردن، ناو بنوسە؛ پاشان لینک یان کۆدی دروست دەبێت کە بەشداربەران دەتوانن بە بەکاریبەین.</div>
+        </div>
+      </div>
+
+      <div class="card" id="playArea" style="display:none">
+        <div id="statusText" class="subtitle">هەنووکە لۆببی</div>
+
+        <div id="players" style="margin-top:12px"></div>
+
+        <div id="chooseBox" style="margin-top:12px;display:none">
+          <div class="notice">ژمارە هەلبژێرە (1–12)</div>
+          <div class="numbers" id="numbersGrid"></div>
+          <div style="margin-top:12px"><button id="submitChoice">ناردن</button></div>
+        </div>
+
+        <div id="resultBox" style="margin-top:12px;display:none" class="card">
+          <div id="resultText" style="font-weight:700"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="card">
+        <div style="font-weight:700">لینکی یاری / کۆد</div>
+        <div style="margin-top:8px" class="linkbox" id="linkBox">هیچ لێنکی دروست نەکراوە</div>
+        <div style="margin-top:8px" class="notice">ئەم لینکە و کۆدە بە هەر کەس و هەر موبایلێک کاردەکات.</div>
+      </div>
+
+      <div class="card">
+        <div style="font-weight:700">ئامادەبوون و ژمارەی خوالگێڕ</div>
+        <div class="notice" style="margin-top:8px">تاقیکردنەوە: یەک رەوند بردنی کەمترین ژمارەی تایبەتی بۆ 100 خاڵ دەکات.</div>
+      </div>
+
+      <div class="card">
+        <div style="font-weight:700">بەڕێوەبەر</div>
+        <div style="margin-top:8px">
+          <button id="leaveBtn">چوونەدەرەوە</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>© درووستکراو — ئاکام ڕواندزی</footer>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  const socket = io();
+
+  // UI elements
+  const nameInput = document.getElementById('name');
+  const createBtn = document.getElementById('createBtn');
+  const joinBtn = document.getElementById('joinBtn');
+  const joinRoomId = document.getElementById('joinRoomId');
+  const addBotBtn = document.getElementById('addBot');
+  const startRoundBtn = document.getElementById('startRound');
+  const linkBox = document.getElementById('linkBox');
+  const playersDiv = document.getElementById('players');
+  const lobby = document.getElementById('lobby');
+  const playArea = document.getElementById('playArea');
+  const chooseBox = document.getElementById('chooseBox');
+  const numbersGrid = document.getElementById('numbersGrid');
+  const submitChoice = document.getElementById('submitChoice');
+  const statusText = document.getElementById('statusText');
+  const resultBox = document.getElementById('resultBox');
+  const resultText = document.getElementById('resultText');
+  const leaveBtn = document.getElementById('leaveBtn');
+
+  let currentRoom = null;
+  let myChoice = null;
+
+  createBtn.addEventListener('click', () => {
+    socket.emit('createRoom', { name: nameInput.value || 'بەکارهێنەر' });
+  });
+
+  joinBtn.addEventListener('click', () => {
+    const raw = joinRoomId.value.trim();
+    let roomId = raw;
+    // if link like /?room=xxx or https://.../?room=xxx
+    const m = raw.match(/room=([A-Za-z0-9_-]+)/);
+    if (m) roomId = m[1];
+    socket.emit('joinRoom', { roomId, name: nameInput.value || 'بەکارهێنەر' });
+  });
+
+  addBotBtn.addEventListener('click', () => {
+    if (!currentRoom) return alert('لە یاریەکەدا نەیتەوه — پێویستە یاریکە دروست یان هاوبەش بیت.');
+    socket.emit('addBot', { roomId: currentRoom });
+  });
+
+  startRoundBtn.addEventListener('click', () => {
+    if (!currentRoom) return alert('پێویستە کۆمەڵێک بەشدار بەیاری بکەن.');
+    socket.emit('startRound', { roomId: currentRoom });
+  });
+
+  leaveBtn.addEventListener('click', () => {
+    if (!currentRoom) return;
+    socket.emit('leaveRoom', { roomId: currentRoom });
+    resetUI();
+  });
+
+  // build number grid
+  for (let i=1;i<=12;i++){
+    const d = document.createElement('div');
+    d.className = 'num';
+    d.textContent = i;
+    d.dataset.val = i;
+    d.addEventListener('click', () => {
+      document.querySelectorAll('.num').forEach(n=>n.classList.remove('selected'));
+      d.classList.add('selected');
+      myChoice = Number(d.dataset.val);
+    });
+    numbersGrid.appendChild(d);
+  }
+
+  submitChoice.addEventListener('click', () => {
+    if (!currentRoom) return;
+    if (!myChoice) return alert('تکایە ژمارە هەلبژێرە.');
+    socket.emit('makeChoice', { roomId: currentRoom, choice: myChoice });
+    // show waiting
+    chooseBox.style.display = 'none';
+    statusText.textContent = 'چاوی لێ دەروە... هەموو بەشداربووان هەناردن دەکەن';
+  });
+
+  socket.on('created', ({ roomId }) => {
+    currentRoom = roomId;
+    linkBox.textContent = (location.origin + location.pathname + '?room=' + roomId);
+    playArea.style.display = 'block';
+    lobby.style.display = 'none';
+    statusText.textContent = 'لووببی — ئامادە بۆ بەخشێن';
+  });
+
+  socket.on('roomUpdate', ({ roomId, players, phase }) => {
+    currentRoom = roomId;
+    linkBox.textContent = (location.origin + location.pathname + '?room=' + roomId);
+    playArea.style.display = 'block';
+    lobby.style.display = 'none';
+    // render players
+    playersDiv.innerHTML = '';
+    for (const id in players) {
+      const p = players[id];
+      const div = document.createElement('div');
+      div.className = 'player';
+      div.innerHTML = '<div><strong>' + (p.name || 'بەکارهێنەر') + '</strong> ' + (p.isBot ? '🔧' : '') + '</div><div>' + p.score + ' خاڵ</div>';
+      playersDiv.appendChild(div);
+    }
+
+    if (phase === 'choosing') {
+      statusText.textContent = 'هەلبژاردن — ژمارە هەلبژێرە';
+      chooseBox.style.display = 'block';
+      resultBox.style.display = 'none';
+    } else if (phase === 'result') {
+      statusText.textContent = 'ڕیزەکان نیشان دەدرێن';
+      chooseBox.style.display = 'none';
+      resultBox.style.display = 'block';
+    } else {
+      statusText.textContent = 'لووببی — ئامادە';
+      chooseBox.style.display = 'none';
+      resultBox.style.display = 'none';
+    }
+  });
+
+  socket.on('roundStarted', ({ players }) => {
+    statusText.textContent = 'رەوند: ژمارە هەلبژێرە';
+    chooseBox.style.display = 'block';
+    resultBox.style.display = 'none';
+  });
+
+  socket.on('roundResult', ({ players, winnerIds, message }) => {
+    // show result
+    let text = message;
+    if (winnerIds && winnerIds.length === 1) {
+      // find name
+      let winnerName = players[winnerIds[0]].name;
+      text = winnerName + ' برد — 100 خاڵ دریافت کرد';
+    } else {
+      text = 'هیچ برد نەبوو — دوبارە هەوڵ بدە';
+    }
+    resultText.textContent = text;
+    resultBox.style.display = 'block';
+  });
+
+  socket.on('errorMsg', (m) => alert(m));
+
+  function resetUI(){
+    currentRoom = null;
+    linkBox.textContent = 'هیچ لێنکی دروست نەکراوە';
+    playArea.style.display = 'none';
+    lobby.style.display = 'block';
+    myChoice = null;
+    document.querySelectorAll('.num').forEach(n=>n.classList.remove('selected'));
+    statusText.textContent = '';
+  }
+</script>
 </body>
 </html>
